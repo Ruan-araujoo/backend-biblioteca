@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model categorias {
+  id            Int      @id @default(autoincrement())
+  nome          String   @unique @db.VarChar(120)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+  livros        livros[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model emprestimos {
+  id                   Int            @id @default(autoincrement())
+  aluno_id             Int
+  turma_snapshot       String?        @db.VarChar(80)
+  exemplar_id          Int
+  data_retirada        DateTime       @default(dbgenerated("CURRENT_DATE")) @db.Date
+  data_prevista        DateTime       @db.Date
+  data_devolucao       DateTime?      @db.Date
+  lembrete_auto        Boolean        @default(true)
+  observacao_devolucao String?
+  status               String         @default("ATIVO") @db.VarChar(30)
+  criado_em            DateTime       @default(now()) @db.Timestamptz(6)
+  atualizado_em        DateTime       @default(now()) @db.Timestamptz(6)
+  exemplares           exemplares     @relation(fields: [exemplar_id], references: [id], map: "fk_emprestimos_exemplar")
+  notificacoes         notificacoes[]
+
+  @@index([aluno_id], map: "idx_emprestimos_aluno_id")
+  @@index([data_prevista], map: "idx_emprestimos_data_prevista")
+  @@index([exemplar_id], map: "idx_emprestimos_exemplar_id")
+  @@index([status], map: "idx_emprestimos_status")
+  @@index([turma_snapshot], map: "idx_emprestimos_turma_snapshot")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model exemplares {
+  id             Int           @id @default(autoincrement())
+  codigo         String        @unique @db.VarChar(60)
+  codigo_barras  String?       @unique @db.VarChar(100)
+  livro_id       Int
+  status         String        @default("DISPONIVEL") @db.VarChar(30)
+  observacao     String?
+  etiqueta_dados Json?
+  criado_em      DateTime      @default(now()) @db.Timestamptz(6)
+  atualizado_em  DateTime      @default(now()) @db.Timestamptz(6)
+  emprestimos    emprestimos[]
+  livros         livros        @relation(fields: [livro_id], references: [id], onDelete: Cascade, map: "fk_exemplares_livro")
+
+  @@index([codigo_barras], map: "idx_exemplares_codigo_barras")
+  @@index([livro_id], map: "idx_exemplares_livro_id")
+  @@index([status], map: "idx_exemplares_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model livros {
+  id            Int          @id @default(autoincrement())
+  isbn          String?      @unique @db.VarChar(20)
+  titulo        String       @db.VarChar(255)
+  autor         String       @db.VarChar(255)
+  editora       String?      @db.VarChar(150)
+  ano           Int?
+  descricao     String?
+  capa_url      String?      @db.VarChar(500)
+  categoria_id  Int
+  criado_em     DateTime     @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime     @default(now()) @db.Timestamptz(6)
+  exemplares    exemplares[]
+  categorias    categorias   @relation(fields: [categoria_id], references: [id], map: "fk_livros_categoria")
+
+  @@index([autor], map: "idx_livros_autor")
+  @@index([categoria_id], map: "idx_livros_categoria_id")
+  @@index([titulo], map: "idx_livros_titulo")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notificacoes {
+  id               Int         @id @default(autoincrement())
+  emprestimo_id    Int
+  canal            String      @db.VarChar(20)
+  responsavel_nome String?     @db.VarChar(150)
+  destinatario     String      @db.VarChar(255)
+  mensagem         String
+  data_envio       DateTime?   @db.Timestamptz(6)
+  enviado          Boolean     @default(false)
+  erro_detalhe     String?
+  criado_em        DateTime    @default(now()) @db.Timestamptz(6)
+  emprestimos      emprestimos @relation(fields: [emprestimo_id], references: [id], onDelete: Cascade, map: "fk_notificacoes_emprestimo")
+}
