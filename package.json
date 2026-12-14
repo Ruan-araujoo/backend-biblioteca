@@ -2,8 +2,9 @@
   "name": "backend-biblioteca",
   "version": "1.0.0",
   "description": "API REST para a Casa São Domingos Sávio desenvolvida em Node.js, TypeScript e Express com documentação OpenAPISwagger. Veja o repositório completo para detalhes de equipe e execução.",
-  "main": "index.js",
+  "main": "server.ts",
   "scripts": {
+    "dev": "tsx watch src/server.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "postinstall": "prisma skills sync || exit 0"
   },

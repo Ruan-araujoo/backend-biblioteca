@@ -9,8 +9,8 @@ app.use(cors());
 app.use(express.json());
 app.use('/api', routes);
 
-// REQUISITO PLUS: Robô de Alerta de Atraso (Roda todo dia às 08:00)
-cron.schedule('0 8 * * *', async () => {
+
+cron.schedule('* * * * *', async () => {
   const hoje = new Date();
 
   const atrasados = await prisma.emprestimos.findMany({
