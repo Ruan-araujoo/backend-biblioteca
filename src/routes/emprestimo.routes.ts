@@ -7,6 +7,6 @@ emprestimoRoutes.post('/', emprestimoController.criar);
 emprestimoRoutes.post('/cadastrar', emprestimoController.criar);
 emprestimoRoutes.get('/', emprestimoController.listar);
 emprestimoRoutes.get('/prazo-expirando', emprestimoController.prazoExpirando);
-emprestimoRoutes.get('/:id', emprestimoController.buscarPorId);
+emprestimoRoutes.get('/:id', emprestimoController.buscarPorId)
 emprestimoRoutes.patch('/:id/devolver', emprestimoController.devolver);
 emprestimoRoutes.post('/:id/devolver', emprestimoController.devolver);

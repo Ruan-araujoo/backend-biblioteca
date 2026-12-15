@@ -29,7 +29,7 @@
   "author": "Casa São Domingos Sávio • TecInfo",
   "license": "ISC",
   "dependencies": {
-     "@prisma/client": "6.19.3",
+    "@prisma/client": "6.19.3",
     "axios": "^1.7.9",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
@@ -48,7 +48,7 @@
     "@types/node": "^22.10.2",
     "@types/node-cron": "^3.0.11",
     "@types/swagger-ui-express": "^4.1.7",
-     "prisma": "^6.1.0",
+    "prisma": "^6.1.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
