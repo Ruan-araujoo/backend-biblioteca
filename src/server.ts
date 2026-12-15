@@ -1,41 +1,30 @@
-import express from 'express';
-import cors from 'cors';
+import dotenv from 'dotenv';
+dotenv.config();
+
 import cron from 'node-cron';
-import { routes } from './routes';
-import { prisma } from './prisma';
+import { app } from './app';
+import { notificacaoService } from './repositories/container';
 
-const app = express();
-app.use(cors());
-app.use(express.json());
-app.use('/api', routes);
+const PORT = Number(process.env.PORT) || 3333;
 
-
-cron.schedule('* * * * *', async () => {
-  const hoje = new Date();
-
-  const atrasados = await prisma.emprestimos.findMany({
-    where: {
-      status: 'ATIVO',
-      lembrete_auto: true,
-      data_prevista: { lt: hoje },
-    },
-    include: { exemplares: { include: { livros: true } } },
-  });
-
-  for (const emp of atrasados) {
-    const mensagem = `Olá! O prazo para devolução do livro "${emp.exemplares.livros.titulo}" venceu.`;
-
-    await prisma.notificacoes.create({
-      data: {
-        emprestimo_id: emp.id,
-        canal: 'EMAIL',
-        destinatario: `responsavel.aluno${emp.aluno_id}@email.com`,
-        mensagem,
-        enviado: true,
-        data_envio: new Date(),
-      },
-    });
+// Agendador diário de lembretes automáticos (08:00 todos os dias)
+cron.schedule('0 8 * * *', async () => {
+  try {
+    const total = await notificacaoService.processarLembretesAutomaticos();
+    if (total > 0) {
+      console.log(`[CRON] ${total} lembrete(s) automático(s) processado(s).`);
+    }
+  } catch (error) {
+    console.error('[CRON] Erro ao processar lembretes automáticos:', error);
   }
 });
 
-app.listen(3333, () => console.log('Servidor rodando na porta 3333'));
+app.listen(PORT, () => {
+  console.log('=====================================================');
+  console.log('BIBLIOTECA CASA SÃO DOMINGOS SÁVIO • API REST SOLID');
+  console.log('=====================================================');
+  console.log(`Servidor rodando em:        http://localhost:${PORT}`);
+  console.log(`Documentação Swagger UI:    http://localhost:${PORT}/api-docs`);
+  console.log(`Healthcheck da aplicação:   http://localhost:${PORT}/api/health`);
+  console.log('=====================================================');
+});

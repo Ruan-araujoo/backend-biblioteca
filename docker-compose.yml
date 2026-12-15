@@ -1,0 +1,45 @@
+services:
+  api-biblioteca:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: api-biblioteca-web
+    restart: always
+    ports:
+      - "3333:3333"
+    environment:
+      PORT: 3333
+      NODE_ENV: production
+      JWT_SECRET: biblioteca_casa_sao_domingos_savio_secret_2026
+      CORS_ORIGIN: "*"
+      DATABASE_URL: "postgresql://biblio_user:biblio_pass_2026@api-biblioteca-db:5432/psi_biblioteca?schema=public"
+    depends_on:
+      api-biblioteca-db:
+        condition: service_healthy
+    networks:
+      - biblio-network
+
+  api-biblioteca-db:
+    image: postgres:16-alpine
+    container_name: api-biblioteca-db
+    restart: always
+    environment:
+      POSTGRES_USER: biblio_user
+      POSTGRES_PASSWORD: biblio_pass_2026
+      POSTGRES_DB: psi_biblioteca
+    volumes:
+      - biblioteca_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U biblio_user -d psi_biblioteca"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - biblio-network
+
+volumes:
+  biblioteca_pgdata:
+
+networks:
+  biblio-network:
+    driver: bridge
