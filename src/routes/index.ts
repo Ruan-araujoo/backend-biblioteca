@@ -29,3 +29,6 @@ routes.use('/acervo', acervoRoutes);
 routes.use('/emprestimos', emprestimoRoutes);
 routes.use('/emprestimo', emprestimoRoutes);
 routes.use('/notificacoes', notificacaoRoutes);
+routes.use('/dashboard', dashboardRoutes);
+
+import { dashboardRoutes } from './dashboard.routes';

@@ -17,6 +17,9 @@ import { AcervoController } from '../controllers/acervo.controller';
 import { EmprestimoController } from '../controllers/emprestimo.controller';
 import { NotificacaoController } from '../controllers/notificacao.controller';
 
+import { DashboardService } from '../services/dashboard.service';
+import { DashboardController } from '../controllers/dashboard.controller';
+
 // Repositórios (Persistência Prisma ORM)
 export const categoriaRepository = new CategoriaRepository();
 export const livroRepository = new LivroRepository();
@@ -54,3 +57,12 @@ export const livroController = new LivroController(livroService);
 export const acervoController = new AcervoController(acervoService, emprestimoService);
 export const emprestimoController = new EmprestimoController(emprestimoService);
 export const notificacaoController = new NotificacaoController(notificacaoService);
+
+export const dashboardService = new DashboardService(
+  exemplarRepository,
+  emprestimoRepository
+);
+
+export const dashboardController = new DashboardController(
+  dashboardService
+);
