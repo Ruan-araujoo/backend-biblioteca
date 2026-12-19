@@ -1,3 +1,4 @@
+
 import { prisma } from '../config/database';
 import { Exemplar } from '../models/exemplar.model';
 import { AtualizarExemplarDTO } from '../dtos/exemplar.dto';
@@ -23,10 +24,18 @@ export interface CriarExemplarRepoInput {
 export interface IExemplarRepository {
   criar(dados: CriarExemplarRepoInput): Promise<Exemplar>;
   contarTotal(): Promise<number>;
-  listar(filtros?: { status?: string; titulo?: string; autor?: string; codigo?: string }): Promise<Exemplar[]>;
+  listar(filtros?: {
+    status?: string;
+    titulo?: string;
+    autor?: string;
+    codigo?: string;
+  }): Promise<Exemplar[]>;
   buscarPorId(id: number): Promise<Exemplar | null>;
   buscarPorCodigo(codigo: string): Promise<Exemplar | null>;
-  atualizar(id: number, dados: AtualizarExemplarDTO): Promise<Exemplar | null>;
+  atualizar(
+    id: number,
+    dados: AtualizarExemplarDTO
+  ): Promise<Exemplar | null>;
   excluir(id: number): Promise<boolean>;
 }
 
@@ -39,7 +48,8 @@ export class ExemplarRepository implements IExemplarRepository {
       livroId: item.livroId,
       status: item.status,
       observacao: item.observacao || undefined,
-      etiquetaDados: (item.etiquetaDados as Record<string, any>) || undefined,
+      etiquetaDados:
+        (item.etiquetaDados as Record<string, any>) || undefined,
       livro: item.livro
         ? {
             id: item.livro.id,
@@ -61,6 +71,17 @@ export class ExemplarRepository implements IExemplarRepository {
   }
 
   async criar(dados: CriarExemplarRepoInput): Promise<Exemplar> {
+    const livro = await prisma.livro.findFirst({
+      where: {
+        id: dados.livroId,
+        excluido: false,
+      },
+    });
+
+    if (!livro) {
+      throw new Error('Obra não encontrada ou excluída.');
+    }
+
     const criado = await prisma.exemplar.create({
       data: {
         codigo: dados.codigo,
@@ -72,11 +93,22 @@ export class ExemplarRepository implements IExemplarRepository {
       },
       include: { livro: true },
     });
+
     return this.mapearParaDominio(criado);
   }
 
+  // Conta somente exemplares e obras não excluídos.
   async contarTotal(): Promise<number> {
-    return prisma.exemplar.count();
+    return prisma.exemplar.count({
+      where: {
+        excluido: false,
+        livro: {
+          is: {
+            excluido: false,
+          },
+        },
+      },
+    });
   }
 
   async listar(filtros?: {
@@ -87,21 +119,45 @@ export class ExemplarRepository implements IExemplarRepository {
   }): Promise<Exemplar[]> {
     const exemplares = await prisma.exemplar.findMany({
       where: {
-        status: filtros?.status ? filtros.status : undefined,
-        codigo: filtros?.codigo
-          ? { contains: filtros.codigo.trim(), mode: 'insensitive' }
-          : undefined,
-        livro:
-          filtros?.titulo || filtros?.autor
-            ? {
-                titulo: filtros?.titulo
-                  ? { contains: filtros.titulo.trim(), mode: 'insensitive' }
-                  : undefined,
-                autor: filtros?.autor
-                  ? { contains: filtros.autor.trim(), mode: 'insensitive' }
-                  : undefined,
-              }
-            : undefined,
+        excluido: false,
+
+        // Não exibe exemplares de obras excluídas.
+        livro: {
+          is: {
+            excluido: false,
+
+            ...(filtros?.titulo
+              ? {
+                  titulo: {
+                    contains: filtros.titulo.trim(),
+                    mode: 'insensitive',
+                  },
+                }
+              : {}),
+
+            ...(filtros?.autor
+              ? {
+                  autor: {
+                    contains: filtros.autor.trim(),
+                    mode: 'insensitive',
+                  },
+                }
+              : {}),
+          },
+        },
+
+        ...(filtros?.status
+          ? { status: filtros.status }
+          : {}),
+
+        ...(filtros?.codigo
+          ? {
+              codigo: {
+                contains: filtros.codigo.trim(),
+                mode: 'insensitive',
+              },
+            }
+          : {}),
       },
       include: { livro: true },
       orderBy: { id: 'asc' },
@@ -111,39 +167,114 @@ export class ExemplarRepository implements IExemplarRepository {
   }
 
   async buscarPorId(id: number): Promise<Exemplar | null> {
-    const exemplar = await prisma.exemplar.findUnique({
-      where: { id },
+    const exemplar = await prisma.exemplar.findFirst({
+      where: {
+        id,
+        excluido: false,
+        livro: {
+          is: {
+            excluido: false,
+          },
+        },
+      },
       include: { livro: true },
     });
+
     return exemplar ? this.mapearParaDominio(exemplar) : null;
   }
 
   async buscarPorCodigo(codigo: string): Promise<Exemplar | null> {
-    const exemplar = await prisma.exemplar.findUnique({
-      where: { codigo },
+    const exemplar = await prisma.exemplar.findFirst({
+      where: {
+        codigo,
+        excluido: false,
+        livro: {
+          is: {
+            excluido: false,
+          },
+        },
+      },
       include: { livro: true },
     });
+
     return exemplar ? this.mapearParaDominio(exemplar) : null;
   }
 
-  async atualizar(id: number, dados: AtualizarExemplarDTO): Promise<Exemplar | null> {
+  async atualizar(
+    id: number,
+    dados: AtualizarExemplarDTO
+  ): Promise<Exemplar | null> {
     try {
+      const existente = await prisma.exemplar.findFirst({
+        where: {
+          id,
+          excluido: false,
+          livro: {
+            is: {
+              excluido: false,
+            },
+          },
+        },
+      });
+
+      if (!existente) return null;
+
       const atualizado = await prisma.exemplar.update({
         where: { id },
         data: dados,
         include: { livro: true },
       });
+
       return this.mapearParaDominio(atualizado);
-    } catch {
+    } catch (error) {
+      console.error('Erro ao atualizar exemplar:', error);
       return null;
     }
   }
 
   async excluir(id: number): Promise<boolean> {
     try {
-      await prisma.exemplar.delete({ where: { id } });
-      return true;
-    } catch {
+      return await prisma.$transaction(async (tx) => {
+        const exemplar = await tx.exemplar.findFirst({
+          where: {
+            id,
+            excluido: false,
+            livro: {
+              is: {
+                excluido: false,
+              },
+            },
+          },
+        });
+
+        if (!exemplar) return false;
+
+        // Somente empréstimos ativos ou atrasados bloqueiam.
+        const emprestimosPendentes = await tx.emprestimo.count({
+          where: {
+            exemplarId: id,
+            status: {
+              in: ['ATIVO', 'ATRASADO'],
+            },
+          },
+        });
+
+        if (emprestimosPendentes > 0) {
+          return false;
+        }
+
+        // Exclusão lógica: preserva o histórico de empréstimos.
+        await tx.exemplar.update({
+          where: { id },
+          data: {
+            excluido: true,
+          },
+        });
+
+        return true;
+      });
+    } catch (error) {
+      console.error('Erro ao excluir exemplar:', error);
       return false;
     }
   }

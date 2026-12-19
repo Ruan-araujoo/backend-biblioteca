@@ -29,6 +29,7 @@ model Livro {
   categoriaId  Int?
   categoria    Categoria? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
   exemplares   Exemplar[]
+  excluido     Boolean    @default(false)
   criadoEm     DateTime   @default(now())
   atualizadoEm DateTime   @updatedAt
 
@@ -45,6 +46,7 @@ model Exemplar {
   observacao    String?
   etiquetaDados Json?
   emprestimos   Emprestimo[]
+  excluido      Boolean      @default(false)
   criadoEm      DateTime     @default(now())
   atualizadoEm  DateTime     @updatedAt
 

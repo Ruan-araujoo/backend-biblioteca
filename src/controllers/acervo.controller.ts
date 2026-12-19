@@ -1,3 +1,4 @@
+
 import { Request, Response } from 'express';
 import { AcervoService } from '../services/acervo.service';
 import { EmprestimoService } from '../services/emprestimo.service';
@@ -23,7 +24,12 @@ export class AcervoController {
     const autor = typeof req.query.autor === 'string' ? req.query.autor : undefined;
     const codigo = typeof req.query.codigo === 'string' ? req.query.codigo : undefined;
 
-    const resultado = await this.acervoService.listarDisponiveis({ titulo, autor, codigo });
+    const resultado = await this.acervoService.listarDisponiveis({
+      titulo,
+      autor,
+      codigo,
+    });
+
     res.status(200).json(resultado);
   };
 
@@ -31,7 +37,11 @@ export class AcervoController {
     const aluno = typeof req.query.aluno === 'string' ? req.query.aluno : undefined;
     const turma = typeof req.query.turma === 'string' ? req.query.turma : undefined;
 
-    const resultado = await this.acervoService.listarEmprestados({ aluno, turma });
+    const resultado = await this.acervoService.listarEmprestados({
+      aluno,
+      turma,
+    });
+
     res.status(200).json(resultado);
   };
 
@@ -48,17 +58,23 @@ export class AcervoController {
 
   emprestarExemplar = async (req: Request, res: Response): Promise<void> => {
     const exemplarId = Number(req.params.id);
+
     const resultado = await this.emprestimoService.registrarEmprestimo({
       ...req.body,
       alunoId: req.body.alunoId ?? req.body.aluno,
       exemplarId,
     });
+
     res.status(201).json(resultado);
   };
 
   devolverExemplar = async (req: Request, res: Response): Promise<void> => {
     const exemplarId = Number(req.params.id);
-    const resultado = await this.emprestimoService.devolverPorExemplarId(exemplarId, req.body);
+    const resultado = await this.emprestimoService.devolverPorExemplarId(
+      exemplarId,
+      req.body
+    );
+
     res.status(200).json(resultado);
   };
 
@@ -66,5 +82,14 @@ export class AcervoController {
     const id = Number(req.params.id);
     const exemplar = await this.acervoService.atualizarExemplar(id, req.body);
     res.status(200).json(exemplar);
+  };
+
+  // Exclui somente um exemplar, sem excluir a obra principal.
+  excluirExemplar = async (req: Request, res: Response): Promise<void> => {
+    const id = Number(req.params.id);
+
+    await this.acervoService.excluirExemplar(id);
+
+    res.status(204).send();
   };
 }
