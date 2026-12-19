@@ -19,7 +19,7 @@ cron.schedule('0 8 * * *', async () => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log('=====================================================');
   console.log('BIBLIOTECA CASA SÃO DOMINGOS SÁVIO • API REST SOLID');
   console.log('=====================================================');
