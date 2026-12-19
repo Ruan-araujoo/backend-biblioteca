@@ -8,7 +8,7 @@ import {
 } from '@prisma/client';
 
 type LivroComRelacoes = LivroPrisma & {
-  categoria?: CategoriaPrisma | null;
+  categorias?: CategoriaPrisma | null;
 };
 
 export interface ILivroRepository {
@@ -32,12 +32,12 @@ export class LivroRepository implements ILivroRepository {
       descricao: item.descricao || undefined,
       capaUrl: item.capaUrl || undefined,
       categoriaId: item.categoriaId || undefined,
-      categoria: item.categoria
+      categoria: item.categorias
         ? {
-            id: item.categoria.id,
-            nome: item.categoria.nome,
-            criadoEm: item.categoria.criadoEm,
-            atualizadoEm: item.categoria.atualizadoEm,
+            id: item.categorias.id,
+            nome: item.categorias.nome,
+            criadoEm: item.categorias.criadoEm,
+            atualizadoEm: item.categorias.atualizadoEm,
           }
         : undefined,
       criadoEm: item.criadoEm,
@@ -55,9 +55,18 @@ export class LivroRepository implements ILivroRepository {
         ano: dados.ano,
         descricao: dados.descricao,
         capaUrl: dados.capaUrl,
-        categoriaId: dados.categoriaId,
+        atualizadoEm: new Date(),
+        ...(dados.categoriaId != null
+          ? {
+              categorias: {
+                connect: { id: dados.categoriaId },
+              },
+            }
+          : {}),
       },
-      include: { categoria: true },
+      include: {
+        categorias: true,
+      },
     });
 
     return this.mapearParaDominio(criado);
@@ -72,23 +81,44 @@ export class LivroRepository implements ILivroRepository {
         ...(termo
           ? {
               OR: [
-                { titulo: { contains: termo, mode: 'insensitive' as const } },
-                { autor: { contains: termo, mode: 'insensitive' as const } },
-                { isbn: { contains: termo, mode: 'insensitive' as const } },
+                {
+                  titulo: {
+                    contains: termo,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  autor: {
+                    contains: termo,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  isbn: {
+                    contains: termo,
+                    mode: 'insensitive' as const,
+                  },
+                },
               ],
             }
           : {}),
       },
-      include: { categoria: true },
-      orderBy: { titulo: 'asc' },
+      include: {
+        categorias: true,
+      },
+      orderBy: {
+        titulo: 'asc',
+      },
     });
 
-    return livros.map((l) => this.mapearParaDominio(l));
+    return livros.map((livro) => this.mapearParaDominio(livro));
   }
 
   async contarTotal(): Promise<number> {
     return prisma.livro.count({
-      where: { excluido: false },
+      where: {
+        excluido: false,
+      },
     });
   }
 
@@ -98,7 +128,9 @@ export class LivroRepository implements ILivroRepository {
         id,
         excluido: false,
       },
-      include: { categoria: true },
+      include: {
+        categorias: true,
+      },
     });
 
     return livro ? this.mapearParaDominio(livro) : null;
@@ -118,10 +150,28 @@ export class LivroRepository implements ILivroRepository {
 
       if (!existente) return null;
 
+      const { categoriaId, ...outrosDados } = dados;
+
       const atualizado = await prisma.livro.update({
         where: { id },
-        data: dados,
-        include: { categoria: true },
+        data: {
+          ...outrosDados,
+          ...(categoriaId !== undefined
+            ? {
+                categorias: categoriaId
+                  ? {
+                      connect: { id: categoriaId },
+                    }
+                  : {
+                      disconnect: true,
+                    },
+              }
+            : {}),
+          atualizadoEm: new Date(),
+        },
+        include: {
+          categorias: true,
+        },
       });
 
       return this.mapearParaDominio(atualizado);
@@ -134,7 +184,6 @@ export class LivroRepository implements ILivroRepository {
   async excluir(id: number): Promise<boolean> {
     try {
       return await prisma.$transaction(async (tx) => {
-        // Confirma que a obra existe e ainda não foi excluída.
         const livro = await tx.livro.findFirst({
           where: {
             id,
@@ -144,24 +193,37 @@ export class LivroRepository implements ILivroRepository {
 
         if (!livro) return false;
 
-        // Verifica somente empréstimos ativos ou atrasados.
-        const emprestimosPendentes = await tx.emprestimo.count({
+        const exemplares = await tx.exemplar.findMany({
           where: {
-            status: {
-              in: ['ATIVO', 'ATRASADO'],
-            },
-            exemplar: {
-              livroId: id,
-            },
+            livroId: id,
+            excluido: false,
+          },
+          select: {
+            id: true,
           },
         });
 
-        // Não permite excluir obras com empréstimos pendentes.
+        const idsExemplares = exemplares.map(
+          (exemplar) => exemplar.id
+        );
+
+        const emprestimosPendentes = idsExemplares.length
+          ? await tx.emprestimo.count({
+              where: {
+                status: {
+                  in: ['ATIVO', 'ATRASADO'],
+                },
+                exemplarId: {
+                  in: idsExemplares,
+                },
+              },
+            })
+          : 0;
+
         if (emprestimosPendentes > 0) {
           return false;
         }
 
-        // Marca todos os exemplares como excluídos.
         await tx.exemplar.updateMany({
           where: {
             livroId: id,
@@ -169,14 +231,17 @@ export class LivroRepository implements ILivroRepository {
           },
           data: {
             excluido: true,
+            atualizadoEm: new Date(),
           },
         });
 
-        // Marca a obra como excluída.
         await tx.livro.update({
-          where: { id },
+          where: {
+            id,
+          },
           data: {
             excluido: true,
+            atualizadoEm: new Date(),
           },
         });
 

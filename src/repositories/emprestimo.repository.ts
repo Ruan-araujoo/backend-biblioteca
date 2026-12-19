@@ -1,3 +1,4 @@
+
 import { prisma } from '../config/database';
 import { Emprestimo } from '../models/emprestimo.model';
 import {
@@ -7,12 +8,15 @@ import {
 } from '@prisma/client';
 
 type EmprestimoComRelacoes = EmprestimoPrisma & {
-  exemplar?: (ExemplarPrisma & { livro?: LivroPrisma | null }) | null;
+  exemplares?: (ExemplarPrisma & {
+    livros?: LivroPrisma | null;
+  }) | null;
 };
 
 export interface CriarEmprestimoRepoInput {
-  alunoId: number;
-  turmaSnapshot?: string;
+  alunoId?: number | null;
+  nomeAluno: string;
+  turmaSnapshot: string;
   exemplarId: number;
   dataRetirada?: Date;
   dataPrevista: Date;
@@ -36,9 +40,13 @@ export interface IEmprestimoRepository {
 
 export class EmprestimoRepository implements IEmprestimoRepository {
   private mapearParaDominio(item: EmprestimoComRelacoes): Emprestimo {
+    const exemplar = item.exemplares;
+    const livro = exemplar?.livros;
+
     return {
       id: item.id,
       alunoId: item.alunoId,
+      nomeAluno: item.nomeAluno || undefined,
       turmaSnapshot: item.turmaSnapshot || undefined,
       exemplarId: item.exemplarId,
       dataRetirada: item.dataRetirada,
@@ -47,32 +55,32 @@ export class EmprestimoRepository implements IEmprestimoRepository {
       lembreteAuto: item.lembreteAuto,
       observacaoDevolucao: item.observacaoDevolucao || undefined,
       status: item.status,
-      exemplar: item.exemplar
+      exemplar: exemplar
         ? {
-            id: item.exemplar.id,
-            codigo: item.exemplar.codigo,
-            codigoBarras: item.exemplar.codigoBarras || undefined,
-            livroId: item.exemplar.livroId,
-            status: item.exemplar.status,
-            observacao: item.exemplar.observacao || undefined,
-            etiquetaDados: (item.exemplar.etiquetaDados as Record<string, any>) || undefined,
-            livro: item.exemplar.livro
+            id: exemplar.id,
+            codigo: exemplar.codigo,
+            codigoBarras: exemplar.codigoBarras || undefined,
+            livroId: exemplar.livroId,
+            status: exemplar.status,
+            observacao: exemplar.observacao || undefined,
+            etiquetaDados: (exemplar.etiquetaDados as Record<string, any>) || undefined,
+            livro: livro
               ? {
-                  id: item.exemplar.livro.id,
-                  isbn: item.exemplar.livro.isbn || undefined,
-                  titulo: item.exemplar.livro.titulo,
-                  autor: item.exemplar.livro.autor,
-                  editora: item.exemplar.livro.editora || undefined,
-                  ano: item.exemplar.livro.ano || undefined,
-                  descricao: item.exemplar.livro.descricao || undefined,
-                  capaUrl: item.exemplar.livro.capaUrl || undefined,
-                  categoriaId: item.exemplar.livro.categoriaId || undefined,
-                  criadoEm: item.exemplar.livro.criadoEm,
-                  atualizadoEm: item.exemplar.livro.atualizadoEm,
+                  id: livro.id,
+                  isbn: livro.isbn || undefined,
+                  titulo: livro.titulo,
+                  autor: livro.autor,
+                  editora: livro.editora || undefined,
+                  ano: livro.ano || undefined,
+                  descricao: livro.descricao || undefined,
+                  capaUrl: livro.capaUrl || undefined,
+                  categoriaId: livro.categoriaId || undefined,
+                  criadoEm: livro.criadoEm,
+                  atualizadoEm: livro.atualizadoEm,
                 }
               : undefined,
-            criadoEm: item.exemplar.criadoEm,
-            atualizadoEm: item.exemplar.atualizadoEm,
+            criadoEm: exemplar.criadoEm,
+            atualizadoEm: exemplar.atualizadoEm,
           }
         : undefined,
       criadoEm: item.criadoEm,
@@ -84,15 +92,17 @@ export class EmprestimoRepository implements IEmprestimoRepository {
     const [criado] = await prisma.$transaction([
       prisma.emprestimo.create({
         data: {
-          alunoId: dados.alunoId,
+          alunoId: dados.alunoId ?? null,
+          nomeAluno: dados.nomeAluno,
           turmaSnapshot: dados.turmaSnapshot,
           exemplarId: dados.exemplarId,
           dataRetirada: dados.dataRetirada || new Date(),
           dataPrevista: dados.dataPrevista,
           lembreteAuto: dados.lembreteAuto ?? true,
           status: 'ATIVO',
+          atualizadoEm: new Date(),
         },
-        include: { exemplar: { include: { livro: true } } },
+        include: { exemplares: { include: { livros: true } } },
       }),
       prisma.exemplar.update({
         where: { id: dados.exemplarId },
@@ -116,12 +126,13 @@ export class EmprestimoRepository implements IEmprestimoRepository {
           status: 'DEVOLVIDO',
           dataDevolucao,
           observacaoDevolucao,
+          atualizadoEm: new Date(),
         },
-        include: { exemplar: { include: { livro: true } } },
+        include: { exemplares: { include: { livros: true } } },
       }),
       prisma.exemplar.update({
         where: { id: exemplarId },
-        data: { status: 'DISPONIVEL' },
+        data: { status: 'DISPONIVEL', atualizadoEm: new Date() },
       }),
     ]);
 
@@ -135,13 +146,13 @@ export class EmprestimoRepository implements IEmprestimoRepository {
   }): Promise<Emprestimo[]> {
     const lista = await prisma.emprestimo.findMany({
       where: {
-        status: filtros?.status ? filtros.status : undefined,
-        alunoId: filtros?.alunoId ? filtros.alunoId : undefined,
+        status: filtros?.status || undefined,
+        alunoId: filtros?.alunoId ?? undefined,
         turmaSnapshot: filtros?.turma
           ? { contains: filtros.turma.trim(), mode: 'insensitive' }
           : undefined,
       },
-      include: { exemplar: { include: { livro: true } } },
+      include: { exemplares: { include: { livros: true } } },
       orderBy: { dataRetirada: 'desc' },
     });
 
@@ -154,7 +165,7 @@ export class EmprestimoRepository implements IEmprestimoRepository {
         status: { in: ['ATIVO', 'ATRASADO'] },
         dataPrevista: { lt: referencia },
       },
-      include: { exemplar: { include: { livro: true } } },
+      include: { exemplares: { include: { livros: true } } },
       orderBy: { dataPrevista: 'asc' },
     });
 
@@ -170,9 +181,11 @@ export class EmprestimoRepository implements IEmprestimoRepository {
           gte: agora,
           lte: dataLimite,
         },
-        turmaSnapshot: turma ? { contains: turma.trim(), mode: 'insensitive' } : undefined,
+        turmaSnapshot: turma
+          ? { contains: turma.trim(), mode: 'insensitive' }
+          : undefined,
       },
-      include: { exemplar: { include: { livro: true } } },
+      include: { exemplares: { include: { livros: true } } },
       orderBy: { dataPrevista: 'asc' },
     });
 
@@ -182,8 +195,9 @@ export class EmprestimoRepository implements IEmprestimoRepository {
   async buscarPorId(id: number): Promise<Emprestimo | null> {
     const emp = await prisma.emprestimo.findUnique({
       where: { id },
-      include: { exemplar: { include: { livro: true } } },
+      include: { exemplares: { include: { livros: true } } },
     });
+
     return emp ? this.mapearParaDominio(emp) : null;
   }
 
@@ -193,9 +207,10 @@ export class EmprestimoRepository implements IEmprestimoRepository {
         exemplarId,
         status: { in: ['ATIVO', 'ATRASADO'] },
       },
-      include: { exemplar: { include: { livro: true } } },
+      include: { exemplares: { include: { livros: true } } },
       orderBy: { id: 'desc' },
     });
+
     return emp ? this.mapearParaDominio(emp) : null;
   }
 }

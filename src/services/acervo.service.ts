@@ -15,11 +15,15 @@ export class AcervoService {
   ) {}
 
   private async gerarProximoCodigo(): Promise<{ codigo: string; codigoBarras: string }> {
-    const total = await this.exemplarRepository.contarTotal();
-    const seq = total + 1;
-    const codigo = `EX-${String(seq).padStart(4, '0')}`;
-    const codigoBarras = `789${String(seq).padStart(10, '0')}`;
+    let seq = (await this.exemplarRepository.contarTotal()) + 1;
+    let codigo = `EX-${String(seq).padStart(4, "0")}`;
 
+    while (await this.exemplarRepository.buscarPorCodigo(codigo)) {
+      seq++;
+      codigo = `EX-${String(seq).padStart(4, "0")}`;
+    }
+
+    const codigoBarras = `789${String(seq).padStart(10, "0")}`;
     return { codigo, codigoBarras };
   }
 

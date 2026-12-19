@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,9 +11,9 @@ datasource db {
 model Categoria {
   id           Int      @id @default(autoincrement())
   nome         String   @unique
-  livros       Livro[]
   criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
+  atualizadoEm DateTime
+  livros       Livro[]
 
   @@map("categorias")
 }
@@ -27,11 +28,11 @@ model Livro {
   descricao    String?
   capaUrl      String?
   categoriaId  Int?
-  categoria    Categoria? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
-  exemplares   Exemplar[]
-  excluido     Boolean    @default(false)
   criadoEm     DateTime   @default(now())
-  atualizadoEm DateTime   @updatedAt
+  atualizadoEm DateTime
+  excluido     Boolean    @default(false)
+  exemplares   Exemplar[]
+  categorias   Categoria? @relation(fields: [categoriaId], references: [id])
 
   @@map("livros")
 }
@@ -41,33 +42,34 @@ model Exemplar {
   codigo        String       @unique
   codigoBarras  String?
   livroId       Int
-  livro         Livro        @relation(fields: [livroId], references: [id], onDelete: Cascade)
   status        String       @default("DISPONIVEL")
   observacao    String?
   etiquetaDados Json?
-  emprestimos   Emprestimo[]
-  excluido      Boolean      @default(false)
   criadoEm      DateTime     @default(now())
-  atualizadoEm  DateTime     @updatedAt
+  atualizadoEm  DateTime
+  excluido      Boolean      @default(false)
+  emprestimos   Emprestimo[]
+  livros        Livro        @relation(fields: [livroId], references: [id], onDelete: Cascade)
 
   @@map("exemplares")
 }
 
 model Emprestimo {
   id                  Int           @id @default(autoincrement())
-  alunoId             Int
+  alunoId             Int?
+  nomeAluno           String?
   turmaSnapshot       String?
   exemplarId          Int
-  exemplar            Exemplar      @relation(fields: [exemplarId], references: [id], onDelete: Restrict)
   dataRetirada        DateTime      @default(now())
   dataPrevista        DateTime
   dataDevolucao       DateTime?
   lembreteAuto        Boolean       @default(true)
   observacaoDevolucao String?
   status              String        @default("ATIVO")
-  notificacoes        Notificacao[]
   criadoEm            DateTime      @default(now())
-  atualizadoEm        DateTime      @updatedAt
+  atualizadoEm        DateTime
+  exemplares          Exemplar      @relation(fields: [exemplarId], references: [id])
+  notificacoes        Notificacao[]
 
   @@map("emprestimos")
 }
@@ -75,7 +77,6 @@ model Emprestimo {
 model Notificacao {
   id              Int        @id @default(autoincrement())
   emprestimoId    Int
-  emprestimo      Emprestimo @relation(fields: [emprestimoId], references: [id], onDelete: Cascade)
   canal           String
   responsavelNome String?
   destinatario    String
@@ -84,6 +85,18 @@ model Notificacao {
   enviado         Boolean    @default(false)
   erroDetalhe     String?
   criadoEm        DateTime   @default(now())
+  emprestimos     Emprestimo @relation(fields: [emprestimoId], references: [id], onDelete: Cascade)
 
   @@map("notificacoes")
+}
+
+model Aluno {
+  id       Int      @id @default(autoincrement())
+  nome     String
+  turma    String
+  turno    String
+  ativo    Boolean  @default(true)
+  criadoEm DateTime @default(now())
+
+  @@map("alunos")
 }

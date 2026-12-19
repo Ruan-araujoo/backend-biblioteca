@@ -22,8 +22,12 @@ export class CategoriaRepository implements ICategoriaRepository {
   }
 
   async criar(nome: string): Promise<Categoria> {
-    const cat = await prisma.categoria.create({ data: { nome } });
-    return this.mapearParaDominio(cat);
+const cat = await prisma.categoria.create({
+  data: {
+    nome,
+    atualizadoEm: new Date(),
+  },
+});    return this.mapearParaDominio(cat);
   }
 
   async listar(): Promise<Categoria[]> {

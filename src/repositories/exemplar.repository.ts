@@ -5,11 +5,10 @@ import { AtualizarExemplarDTO } from '../dtos/exemplar.dto';
 import {
   Exemplar as ExemplarPrisma,
   Livro as LivroPrisma,
-  Categoria as CategoriaPrisma,
 } from '@prisma/client';
 
 type ExemplarComRelacoes = ExemplarPrisma & {
-  livro?: (LivroPrisma & { categoria?: CategoriaPrisma | null }) | null;
+  livros?: LivroPrisma | null;
 };
 
 export interface CriarExemplarRepoInput {
@@ -50,19 +49,19 @@ export class ExemplarRepository implements IExemplarRepository {
       observacao: item.observacao || undefined,
       etiquetaDados:
         (item.etiquetaDados as Record<string, any>) || undefined,
-      livro: item.livro
+      livro: item.livros
         ? {
-            id: item.livro.id,
-            isbn: item.livro.isbn || undefined,
-            titulo: item.livro.titulo,
-            autor: item.livro.autor,
-            editora: item.livro.editora || undefined,
-            ano: item.livro.ano || undefined,
-            descricao: item.livro.descricao || undefined,
-            capaUrl: item.livro.capaUrl || undefined,
-            categoriaId: item.livro.categoriaId || undefined,
-            criadoEm: item.livro.criadoEm,
-            atualizadoEm: item.livro.atualizadoEm,
+            id: item.livros.id,
+            isbn: item.livros.isbn || undefined,
+            titulo: item.livros.titulo,
+            autor: item.livros.autor,
+            editora: item.livros.editora || undefined,
+            ano: item.livros.ano || undefined,
+            descricao: item.livros.descricao || undefined,
+            capaUrl: item.livros.capaUrl || undefined,
+            categoriaId: item.livros.categoriaId || undefined,
+            criadoEm: item.livros.criadoEm,
+            atualizadoEm: item.livros.atualizadoEm,
           }
         : undefined,
       criadoEm: item.criadoEm,
@@ -90,19 +89,21 @@ export class ExemplarRepository implements IExemplarRepository {
         status: dados.status || 'DISPONIVEL',
         observacao: dados.observacao,
         etiquetaDados: dados.etiquetaDados,
+        atualizadoEm: new Date(),
       },
-      include: { livro: true },
+      include: {
+        livros: true,
+      },
     });
 
     return this.mapearParaDominio(criado);
   }
 
-  // Conta somente exemplares e obras não excluídos.
   async contarTotal(): Promise<number> {
     return prisma.exemplar.count({
       where: {
         excluido: false,
-        livro: {
+        livros: {
           is: {
             excluido: false,
           },
@@ -120,47 +121,45 @@ export class ExemplarRepository implements IExemplarRepository {
     const exemplares = await prisma.exemplar.findMany({
       where: {
         excluido: false,
-
-        // Não exibe exemplares de obras excluídas.
-        livro: {
+        livros: {
           is: {
             excluido: false,
-
             ...(filtros?.titulo
               ? {
                   titulo: {
                     contains: filtros.titulo.trim(),
-                    mode: 'insensitive',
+                    mode: 'insensitive' as const,
                   },
                 }
               : {}),
-
             ...(filtros?.autor
               ? {
                   autor: {
                     contains: filtros.autor.trim(),
-                    mode: 'insensitive',
+                    mode: 'insensitive' as const,
                   },
                 }
               : {}),
           },
         },
-
         ...(filtros?.status
           ? { status: filtros.status }
           : {}),
-
         ...(filtros?.codigo
           ? {
               codigo: {
                 contains: filtros.codigo.trim(),
-                mode: 'insensitive',
+                mode: 'insensitive' as const,
               },
             }
           : {}),
       },
-      include: { livro: true },
-      orderBy: { id: 'asc' },
+      include: {
+        livros: true,
+      },
+      orderBy: {
+        id: 'asc',
+      },
     });
 
     return exemplares.map((e) => this.mapearParaDominio(e));
@@ -171,13 +170,15 @@ export class ExemplarRepository implements IExemplarRepository {
       where: {
         id,
         excluido: false,
-        livro: {
+        livros: {
           is: {
             excluido: false,
           },
         },
       },
-      include: { livro: true },
+      include: {
+        livros: true,
+      },
     });
 
     return exemplar ? this.mapearParaDominio(exemplar) : null;
@@ -185,16 +186,8 @@ export class ExemplarRepository implements IExemplarRepository {
 
   async buscarPorCodigo(codigo: string): Promise<Exemplar | null> {
     const exemplar = await prisma.exemplar.findFirst({
-      where: {
-        codigo,
-        excluido: false,
-        livro: {
-          is: {
-            excluido: false,
-          },
-        },
-      },
-      include: { livro: true },
+      where: { codigo },
+      include: { livros: true },
     });
 
     return exemplar ? this.mapearParaDominio(exemplar) : null;
@@ -209,7 +202,7 @@ export class ExemplarRepository implements IExemplarRepository {
         where: {
           id,
           excluido: false,
-          livro: {
+          livros: {
             is: {
               excluido: false,
             },
@@ -221,8 +214,13 @@ export class ExemplarRepository implements IExemplarRepository {
 
       const atualizado = await prisma.exemplar.update({
         where: { id },
-        data: dados,
-        include: { livro: true },
+        data: {
+          ...dados,
+          atualizadoEm: new Date(),
+        },
+        include: {
+          livros: true,
+        },
       });
 
       return this.mapearParaDominio(atualizado);
@@ -239,7 +237,7 @@ export class ExemplarRepository implements IExemplarRepository {
           where: {
             id,
             excluido: false,
-            livro: {
+            livros: {
               is: {
                 excluido: false,
               },
@@ -249,7 +247,6 @@ export class ExemplarRepository implements IExemplarRepository {
 
         if (!exemplar) return false;
 
-        // Somente empréstimos ativos ou atrasados bloqueiam.
         const emprestimosPendentes = await tx.emprestimo.count({
           where: {
             exemplarId: id,
@@ -263,11 +260,11 @@ export class ExemplarRepository implements IExemplarRepository {
           return false;
         }
 
-        // Exclusão lógica: preserva o histórico de empréstimos.
         await tx.exemplar.update({
           where: { id },
           data: {
             excluido: true,
+            atualizadoEm: new Date(),
           },
         });
 

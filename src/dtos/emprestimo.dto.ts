@@ -1,6 +1,8 @@
+
 export interface CriarEmprestimoDTO {
-  alunoId: number;
-  turmaSnapshot?: string;
+  alunoId?: number;
+  nomeAluno: string;
+  turmaSnapshot: string;
   exemplarId: number;
   dataRetirada?: string | Date;
   dataPrevista: string | Date;
