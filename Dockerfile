@@ -1,3 +1,4 @@
+
 FROM node:20-alpine
 
 WORKDIR /app
@@ -15,4 +16,4 @@ RUN npm run build
 
 EXPOSE 3333
 
-CMD ["sh", "-c", "npx prisma db push && npm run prisma:seed && npm start"]
+CMD ["npm", "start"]
